@@ -29,6 +29,7 @@ void start_background_system(void);
 void lock_memory_to_ram(void);
 
 bool has_cap_sys_nice(void);
+void init_prio_inherit_mutex(pthread_mutex_t *mutex);
 void threadCreate(pthread_t *t, void *(*func)(void *), void *param, char *name, int affinity, int priority);
 
 #define SCHED_OAI SCHED_RR

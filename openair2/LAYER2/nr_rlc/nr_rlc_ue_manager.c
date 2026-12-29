@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "LOG/log.h"
+#include "common/utils/system.h"
 
 typedef struct {
   pthread_mutex_t lock;
@@ -27,7 +28,7 @@ nr_rlc_ue_manager_t *new_nr_rlc_ue_manager(nr_rlc_op_mode_t mode)
     exit(1);
   }
 
-  if (pthread_mutex_init(&ret->lock, NULL)) abort();
+  init_prio_inherit_mutex(&ret->lock);
   ret->mode = mode;
 
   return ret;

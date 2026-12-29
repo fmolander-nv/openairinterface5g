@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include "assertions.h"
 #include "common/utils/LOG/log.h"
+#include "common/utils/system.h"
 #include "openair2/LAYER2/nr_rlc/nr_rlc_oai_api.h"
 #include "openair2/NRUP/nr_up.h"
 
@@ -55,7 +56,6 @@ static void *nr_rlc_data_req_queue_thread(void *_)
   int i;
 
   UNUSED(_);
-  pthread_setname_np(pthread_self(), "NR RLC data_req");
   while (1) {
     if (pthread_mutex_lock(&g_nr_rlc_data_req_queue.m) != 0) {
       abort();
@@ -107,10 +107,7 @@ void nr_rlc_data_req_queue_init(void)
   pthread_mutex_init(&g_nr_rlc_data_req_queue.m, NULL);
   pthread_cond_init(&g_nr_rlc_data_req_queue.c, NULL);
 
-  if (pthread_create(&t, NULL, nr_rlc_data_req_queue_thread, NULL) != 0) {
-    LOG_E(RLC, "%s: fatal\n", __func__);
-    exit(1);
-  }
+  threadCreate(&t, nr_rlc_data_req_queue_thread, NULL, "NR RLC data_req", -1, OAI_PRIORITY_RT_LOW);
 }
 
 void nr_rlc_enqueue_data_req(const protocol_ctxt_t *ctxt_pP,

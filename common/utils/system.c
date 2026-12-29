@@ -232,6 +232,19 @@ bool has_cap_sys_nice(void)
 }
 #endif
 
+void init_prio_inherit_mutex(pthread_mutex_t *mutex)
+{
+  pthread_mutexattr_t attr;
+  int ret = pthread_mutexattr_init(&attr);
+  AssertFatal(ret == 0, "pthread_mutexattr_init failed: %s\n", strerror(ret));
+  ret = pthread_mutexattr_setprotocol(&attr, PTHREAD_PRIO_INHERIT);
+  AssertFatal(ret == 0, "Cannot enable mutex priority inheritance: %s\n", strerror(ret));
+  ret = pthread_mutex_init(mutex, &attr);
+  AssertFatal(ret == 0, "pthread_mutex_init failed: %s\n", strerror(ret));
+  ret = pthread_mutexattr_destroy(&attr);
+  AssertFatal(ret == 0, "pthread_mutexattr_destroy failed: %s\n", strerror(ret));
+}
+
 void threadCreate(pthread_t* t, void * (*func)(void*), void * param, char* name, int affinity, int priority)
 {
   int ret;

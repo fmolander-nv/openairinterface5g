@@ -268,7 +268,7 @@ gNB_MAC_INST *mac_top_init_gNB(ngran_node_t node_type, const nr_rlc_configuratio
 
   nrmac->print_ue_stats = true;
 
-  pthread_mutex_init(&nrmac->sched_lock, NULL);
+  init_prio_inherit_mutex(&nrmac->sched_lock);
 
   uid_linear_allocator_init(&nrmac->UE_info.uid_allocator);
   seq_arr_init(&nrmac->pos_act_ue_arr, sizeof(positioning_activation_info_t));
