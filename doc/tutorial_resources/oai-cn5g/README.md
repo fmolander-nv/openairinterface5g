@@ -44,7 +44,9 @@ CPUs exclusively.
 
 GH200 uses the ATB1.2 CN5G mapping. DGX Spark follows the 20-CPU multicell
 lab layout, with IMS grouped with the control services.
-For the two gNBs, use the [DGX Spark multicell override](../../Aerial_FAPI_Split_Tutorial.md#dgx-spark-multicell-cpu-affinity)
+For one gNB, use the [DGX Spark single-cell override](../../Aerial_FAPI_Split_Tutorial.md#dgx-spark-single-cell-cpu-affinity)
+to select CPUs 16–19 with polling on 19.
+For two gNBs, use the [DGX Spark multicell override](../../Aerial_FAPI_Split_Tutorial.md#dgx-spark-multicell-cpu-affinity)
 to select CPUs 16–17 and 18–19 with poll cores 17 and 19.
 The ASET simulator layouts also share CPUs with these defaults. Check the
 host's allowed CPU list and other workloads before using either mapping.

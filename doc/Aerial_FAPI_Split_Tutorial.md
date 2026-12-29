@@ -475,6 +475,29 @@ its host directory is writable. Single-cell deployments, including the CI,
 statistics enabled, look for `nrMAC_stats.log` and `nrRRC_stats.log`. Stop
 the selected deployment with `docker compose -f "$file" down`.
 
+##### DGX Spark single-cell CPU affinity
+
+For a single physical RU on the 20-CPU Spark, use this file pair instead
+of the base single-cell command. One gNB uses the full L2 CPU range 16–19.
+The command-line setting `--MACRLCs.[0].tr_s_poll_core 19` overrides the
+poll core in the mounted profile. The 273 PRB, 106 PRB and UL-heavy
+profiles all use the same override. Set `GNB_CONF` and `L1_PROFILE` as
+described above to match the radio.
+
+```bash
+export REGISTRY= TAG=atb1.3
+dir=ci-scripts/yaml_files/sa_gnb_aerial
+args=(-f "$dir/docker-compose.atb.yaml" -f "$dir/docker-compose.dgx-spark.yaml")
+docker compose "${args[@]}" config --quiet
+docker compose "${args[@]}" up -d
+docker inspect --format '{{.HostConfig.CpusetCpus}}' oai-gnb-aerial
+```
+
+Check the gNB startup arguments for poll core 19. OAI needs `SYS_NICE`
+to apply the thread affinity. Use `docker compose "${args[@]}" down`
+to stop this deployment. The single-cell and multicell overrides share
+the same L2 CPUs and are intended for separate runs.
+
 ##### DGX Spark multicell CPU affinity
 
 For the 20-CPU physical-RU setup, use the following command sequence in

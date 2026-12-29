@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MIT
+# Apply after docker-compose.atb.yaml for a single physical RU on DGX Spark.
+# One gNB can use both multicell L2 CPU pairs. Preserve the base logging options.
+services:
+  oai-gnb-aerial:
+    cpuset: "16-19"
+    environment:
+      USE_ADDITIONAL_OPTIONS: >-
+        --log_config.global_log_options level,nocolor,utc_time
+        --MACRLCs.[0].tr_s_poll_core 19
