@@ -414,3 +414,63 @@ system ready to be restarted later:
 cd ci-scripts/yaml_files/sa_gnb_aerial/
 docker compose down
 ```
+
+#### ATB1.3 deployments with a host Aerial SDK
+
+Run the following examples from the repository root. Choose one deployment at
+a time because they share container names. The standalone ATB single-cell file
+uses the host SDK. The existing `sa_gnb_aerial/docker-compose.yaml` continues
+to use the CI image and controller configuration.
+
+Build the gNB image from this branch with Aerial support so it recognizes
+`srs.padding_grant`. The examples assume a local image named
+`oai-gnb-aerial:atb1.3`. Set `REGISTRY`, `GNB_IMG` and `TAG` to match your build.
+The L1 image uses separate `L1_REGISTRY`, `L1_IMG` and `L1_TAG` settings and
+defaults to `nvcr.io/nvidia/aerial/aerial-cuda-accelerated-ran:26-2-cubb`.
+Set `AERIAL_SDK` to the host directory containing the executable `run_l1.sh`
+(default `~/aerial-cuda-accelerated-ran`). Set `L1_PROFILE` to a matching
+controller profile, or leave it unset to use the script default.
+
+**Single cell** uses host networking, gNB address `192.168.70.129` and CPUs
+13–17. The default profile uses 273 PRBs and aperiodic SRS. To select another
+profile, export `GNB_CONF` with the filename from
+`targets/PROJECTS/GENERIC-NR-5GC/CONF` before running Compose. Match the L1
+bandwidth and TDD pattern to that profile.
+
+| GNB_CONF | SRS |
+|---|---|
+| `gnb-vnf.sa.band78.273prb.aerial.conf` | Aperiodic |
+| `gnb-vnf.sa.band78.106prb.aerial.conf` | Periodic with padding |
+| `gnb-vnf.sa.band78.273prb.aerial.ul-heavy.conf` | Disabled |
+
+```bash
+export REGISTRY= TAG=atb1.3
+file=ci-scripts/yaml_files/sa_gnb_aerial/docker-compose.atb.yaml
+docker compose -f "$file" config --quiet
+docker compose -f "$file" up -d
+```
+
+**Multicell** runs two gNB processes sharing one L1. Configure the L1 adapter
+for both nvIPC endpoints first. The external network `oai-cn5g-public-net`
+must exist with both gNB addresses free and the AMF reachable at
+`192.168.70.132`. Check CPU availability on the target host before launch.
+
+| gNB | Profile suffix | PCI | Address | nvIPC prefix | CPUs | Poll core | Host stats |
+|---|---|---|---|---|---|---|---|
+| 20 | `.20.conf` | 50 | 192.168.70.140 | nvipc | 13–18 | 18 | `/var/log/oai/20` |
+| 21 | `.21.conf` | 51 | 192.168.70.141 | nvipc1 | 19–24 | 24 | `/var/log/oai/21` |
+
+```bash
+export REGISTRY= TAG=atb1.3
+file=ci-scripts/yaml_files/sa_gnb_aerial_multicell/docker-compose.yaml
+docker compose -f "$file" config --quiet
+docker compose -f "$file" up -d
+```
+
+Both ATB deployments wait for `L1 is ready!` in the L1 container's
+`/tmp/phy.log`. Check `docker compose -f "$file" ps` and verify NG setup in
+the gNB logs. The gNB working directory is `/opt/oai-gnb/stats`. Make sure
+its host directory is writable. Single-cell deployments, including the CI,
+30 MHz and UL-heavy variants, write directly to `/var/log/oai`. With
+statistics enabled, look for `nrMAC_stats.log` and `nrRRC_stats.log`. Stop
+the selected deployment with `docker compose -f "$file" down`.
