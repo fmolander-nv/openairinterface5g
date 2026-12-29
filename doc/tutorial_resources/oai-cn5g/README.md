@@ -28,3 +28,41 @@ uses the container names shared with the Compose service names. It writes a
 private `l2plusLogs-*.tgz` archive with one log per service. A missing
 container produces a nonzero exit status and an error in the archive while
 preserving the available logs. Treat archives as sensitive lab data.
+
+## Optional CPU affinity for physical-RU deployments
+
+Select one override alongside the base Compose file. Running the base file
+alone leaves CPU placement to the host. The overrides set only `cpuset`.
+They limit which logical CPUs containers may use and do not reserve those
+CPUs exclusively.
+
+| Services | GH200 | DGX Spark | Optional environment variable |
+|---|---|---|---|
+| MySQL, IMS, UDR, UDM, AUSF, NRF, AMF, SMF | 41 | 11 | `CN5G_CONTROL_CPUSET` |
+| UPF | 42–44 | 12–14 | `CN5G_UPF_CPUSET` |
+| External data network | 45 | 2–3 | `CN5G_EXT_DN_CPUSET` |
+
+GH200 uses the ATB1.2 CN5G mapping. DGX Spark follows the 20-CPU multicell
+lab layout, with IMS grouped with the control services. The Spark lab ran
+its two gNBs on 16–17 and 18–19. The stock multicell RAN file uses 13–18
+and 19–24, so adapt the RAN CPU sets and poll cores separately for Spark.
+The ASET simulator layouts also share CPUs with these defaults. Check the
+host's allowed CPU list and other workloads before using either mapping.
+
+From this directory, choose the platform and inspect the merged settings
+before starting the core. Keep the same file pair for subsequent commands.
+
+```bash
+platform=dgx-spark  # or gh200
+base=docker-compose.yaml
+override=docker-compose.$platform.yaml
+docker compose -f "$base" -f "$override" config --quiet
+docker compose -f "$base" -f "$override" config | grep cpuset
+docker compose -f "$base" -f "$override" up -d
+docker inspect --format '{{.Name}} {{.HostConfig.CpusetCpus}}' mysql oai-upf oai-ext-dn
+```
+
+For positioning, set `base=docker-compose-positioning.yaml`. The additional
+LMF service keeps its default scheduling. To remove affinity, run
+`docker compose -f "$base" up -d` without an override. Changing CPU sets can
+recreate containers. Preserve any live subscriber state before redeploying.

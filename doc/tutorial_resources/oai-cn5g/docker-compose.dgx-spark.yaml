@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MIT
+# Optional CN5G affinity for the DGX Spark physical-RU deployment.
+x-control: &control
+    cpuset: "${CN5G_CONTROL_CPUSET:-11}"
+
+services:
+    mysql: *control
+    ims: *control
+    oai-udr: *control
+    oai-udm: *control
+    oai-ausf: *control
+    oai-nrf: *control
+    oai-amf: *control
+    oai-smf: *control
+    oai-upf:
+        cpuset: "${CN5G_UPF_CPUSET:-12-14}"
+    oai-ext-dn:
+        cpuset: "${CN5G_EXT_DN_CPUSET:-2-3}"
