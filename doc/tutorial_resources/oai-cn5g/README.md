@@ -43,9 +43,9 @@ CPUs exclusively.
 | External data network | 45 | 2–3 | `CN5G_EXT_DN_CPUSET` |
 
 GH200 uses the ATB1.2 CN5G mapping. DGX Spark follows the 20-CPU multicell
-lab layout, with IMS grouped with the control services. The Spark lab ran
-its two gNBs on 16–17 and 18–19. The stock multicell RAN file uses 13–18
-and 19–24, so adapt the RAN CPU sets and poll cores separately for Spark.
+lab layout, with IMS grouped with the control services.
+For the two gNBs, use the [DGX Spark multicell override](../../Aerial_FAPI_Split_Tutorial.md#dgx-spark-multicell-cpu-affinity)
+to select CPUs 16–17 and 18–19 with poll cores 17 and 19.
 The ASET simulator layouts also share CPUs with these defaults. Check the
 host's allowed CPU list and other workloads before using either mapping.
 

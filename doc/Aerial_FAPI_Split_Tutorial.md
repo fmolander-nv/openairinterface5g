@@ -474,3 +474,29 @@ its host directory is writable. Single-cell deployments, including the CI,
 30 MHz and UL-heavy variants, write directly to `/var/log/oai`. With
 statistics enabled, look for `nrMAC_stats.log` and `nrRRC_stats.log`. Stop
 the selected deployment with `docker compose -f "$file" down`.
+
+##### DGX Spark multicell CPU affinity
+
+For the 20-CPU physical-RU setup, use the following command sequence in
+place of the base multicell example. The override pins gNB 20 to CPUs
+16–17 and gNB 21 to CPUs 18–19. It sets their nvIPC poll cores to 17 and
+19 respectively through `--MACRLCs.[0].tr_s_poll_core`. Each gNB runs in
+its own container with a single MACRLC entry. The mounted files still
+show the base poll cores. Check the effective command line in the gNB logs.
+
+```bash
+export REGISTRY= TAG=atb1.3
+dir=ci-scripts/yaml_files/sa_gnb_aerial_multicell
+args=(-f "$dir/docker-compose.yaml" -f "$dir/docker-compose.dgx-spark.yaml")
+docker compose "${args[@]}" config --quiet
+docker compose "${args[@]}" up -d
+docker compose "${args[@]}" ps
+docker inspect --format '{{.Name}} {{.HostConfig.CpusetCpus}}' oai-gnb-aerial-20 oai-gnb-aerial-21
+```
+
+Use the same file pair for shutdown with `docker compose "${args[@]}" down`.
+The [Spark CN5G override](tutorial_resources/oai-cn5g/docker-compose.dgx-spark.yaml)
+uses separate CPUs. Configure L1 for the target radios and both nvIPC endpoints
+before starting the stack. The gNB override leaves L1, networking, stats mounts
+and nvIPC prefixes unchanged. The polling thread needs `SYS_NICE` for OAI to
+apply its requested affinity.
