@@ -183,6 +183,11 @@ typedef struct {
   void *channel_pipeline_context;
   // Channel of each chan_desc, set again when its taps or its path loss change
   pipeline_channel_t *pipeline_channel[MAX_NUM_UES];
+  // Snapshot of the first UE's RX 0 taps as applied by the TX pipeline.
+  pthread_mutex_t scope_lock;
+  int scope_len;
+  int scope_tx;
+  cf_t scope_cir[OPENAIR0_MAX_ANTENNAS][SAVED_SAMPLES_LEN];
   // path_loss_dB in each pipeline_channel; telnet "channelmod modify <id> ploss" changes chan_desc->path_loss_dB
   double pipeline_path_loss_dB[MAX_NUM_UES];
   char *thread_pool_cores;
@@ -902,6 +907,15 @@ static int vrtsim_write_with_chanmod(vrtsim_state_t *vrtsim_state,
       cf_t channel_impulse_response[nb_rx * nb_tx * channel_length];
       cf_t *channel_impulse_response_p[nb_rx * nb_tx];
       get_taps(vrtsim_state, chan_desc, nb_tx, channel_impulse_response, channel_impulse_response_p);
+      if (i == 0 && vrtsim_state->role == ROLE_SERVER) {
+        // Only the TX pipeline consumes taps_client updates. Scope readers copy this snapshot before doing the DFT.
+        pthread_mutex_lock(&vrtsim_state->scope_lock);
+        vrtsim_state->scope_len = channel_length;
+        vrtsim_state->scope_tx = min(nb_tx, OPENAIR0_MAX_ANTENNAS);
+        for (int tx = 0; tx < vrtsim_state->scope_tx; tx++)
+          memcpy(vrtsim_state->scope_cir[tx], channel_impulse_response_p[tx], channel_length * sizeof(cf_t));
+        pthread_mutex_unlock(&vrtsim_state->scope_lock);
+      }
 #ifdef CHANNEL_SIM_CUDA
       if (!*pipeline_channel)
         *pipeline_channel = cuda_channel_pipeline_channel_init(vrtsim_state->channel_pipeline_context);
@@ -1148,6 +1162,67 @@ static int vrtsim_read(openair0_device_t *device, openair0_timestamp_t *ptimesta
   return nsamps;
 }
 
+// DFT of a complex CIR (length cir_len) onto fft_sz bins -> H_fft[k].
+static void vrtsim_cir_to_hfreq(cf_t *hf, const struct complexf *cir, int cir_len, int fft_sz)
+{
+  for (int k = 0; k < fft_sz; k++) {
+    float re = 0.0f;
+    float im = 0.0f;
+    for (int l = 0; l < cir_len; l++) {
+      float phase = -2.0f * (float)M_PI * (float)k * (float)l / (float)fft_sz;
+      float co = cosf(phase);
+      float si = sinf(phase);
+      re += cir[l].r * co - cir[l].i * si;
+      im += cir[l].r * si + cir[l].i * co;
+    }
+    hf[k].r = re;
+    hf[k].i = im;
+  }
+}
+
+// O-RU scope: Y[tx][k] = X[tx][k] * H_fft[ref_rx][tx][k] using the current server DL channel model.
+static int vrtsim_dl_post_freq_scope(openair0_device_t *device,
+                                     c16_t *y_out,
+                                     const c16_t *x_in,
+                                     int fft_sz,
+                                     int n_tx,
+                                     int ref_rx)
+{
+  if (!device || !y_out || !x_in || fft_sz <= 0 || n_tx <= 0)
+    return -1;
+  vrtsim_state_t *vrtsim_state = (vrtsim_state_t *)device->priv;
+  if (!vrtsim_state || vrtsim_state->role != ROLE_SERVER)
+    return -1;
+  if (!(vrtsim_state->chanmod || vrtsim_state->taps_socket || vrtsim_state->use_cirdb))
+    return -1;
+
+  if (ref_rx != 0 || n_tx > OPENAIR0_MAX_ANTENNAS || pthread_mutex_trylock(&vrtsim_state->scope_lock) != 0)
+    return -1;
+  const int cir_len = vrtsim_state->scope_len;
+  if (cir_len <= 0 || n_tx > vrtsim_state->scope_tx) {
+    pthread_mutex_unlock(&vrtsim_state->scope_lock);
+    return -1;
+  }
+  cf_t cir[n_tx][cir_len];
+  for (int tx = 0; tx < n_tx; tx++)
+    memcpy(cir[tx], vrtsim_state->scope_cir[tx], sizeof(cir[tx]));
+  pthread_mutex_unlock(&vrtsim_state->scope_lock);
+
+  cf_t hf[fft_sz] __attribute__((aligned(32)));
+  for (int aatx = 0; aatx < n_tx; aatx++) {
+    vrtsim_cir_to_hfreq(hf, cir[aatx], cir_len, fft_sz);
+    c16_t *y = &y_out[aatx * fft_sz];
+    const c16_t *x = &x_in[aatx * fft_sz];
+    for (int k = 0; k < fft_sz; k++) {
+      const float xr = (float)x[k].r;
+      const float xi = (float)x[k].i;
+      y[k].r = (int16_t)lroundf(xr * hf[k].r - xi * hf[k].i);
+      y[k].i = (int16_t)lroundf(xr * hf[k].i + xi * hf[k].r);
+    }
+  }
+  return 0;
+}
+
 static void vrtsim_end(openair0_device_t *device)
 {
   vrtsim_state_t *vrtsim_state = (vrtsim_state_t *)device->priv;
@@ -1185,6 +1260,7 @@ static void vrtsim_end(openair0_device_t *device)
   shm_td_iq_channel_abort(vrtsim_state->channel);
   usleep(1000);
   shm_td_iq_channel_destroy(vrtsim_state->channel);
+  pthread_mutex_destroy(&vrtsim_state->scope_lock);
 
   LOG_I(HW,
         "VRTSIM: Realtime issues: TX %.2f%%, RX %.2f%%\n",
@@ -1256,6 +1332,7 @@ __attribute__((__visibility__("default"))) int device_init(openair0_device_t *de
 {
   randominit();
   vrtsim_state_t *vrtsim_state = calloc_or_fail(1, sizeof(vrtsim_state_t));
+  pthread_mutex_init(&vrtsim_state->scope_lock, NULL);
   vrtsim_readconfig(vrtsim_state);
   LOG_I(HW,
         "Running as %s\n",
@@ -1295,6 +1372,8 @@ __attribute__((__visibility__("default"))) int device_init(openair0_device_t *de
     vrtsim_state->channel_pipeline_context = channel_pipeline_init(noise_power);
     initNamedTpool(vrtsim_state->thread_pool_cores, &vrtsim_state->tpool, false, "vrtsim_chanmod");
 #endif
+    if (vrtsim_state->role == ROLE_SERVER)
+      device->trx_dl_post_freq_scope_func = vrtsim_dl_post_freq_scope;
   }
   openair0_cfg->rx_gain[0] = 0;
   return 0;

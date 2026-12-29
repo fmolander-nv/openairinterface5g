@@ -36,7 +36,7 @@ int end_forms(void) {
 
 void copyData(void *scopeData, enum scopeDataType type, void *dataIn, int elementSz, int colSz, int lineSz, int offset, metadata *meta)
 {
-  if (type >= MAX_SCOPE_TYPES) {
+  if (type >= EXTRA_SCOPE_TYPES) {
     return;
   }
   scopeData_t *tmp = (scopeData_t *)scopeData;
@@ -44,7 +44,7 @@ void copyData(void *scopeData, enum scopeDataType type, void *dataIn, int elemen
   if (tmp) {
     // Begin of critical zone between UE Rx threads that might copy new data at the same time:
     pthread_mutex_lock(&tmp->copyDataMutex);
-    scopeGraphData_t *oldData = ((scopeGraphData_t **)tmp->liveData)[type];
+    scopeGraphData_t *oldData = __atomic_load_n(&tmp->liveData[type], __ATOMIC_ACQUIRE);
     tmp->copyDataBufsIdx[type] = (tmp->copyDataBufsIdx[type] + 1) % COPIES_MEM;
     int newCopyDataIdx = tmp->copyDataBufsIdx[type];
     pthread_mutex_unlock(&tmp->copyDataMutex);
@@ -75,6 +75,9 @@ void copyData(void *scopeData, enum scopeDataType type, void *dataIn, int elemen
     memcpy(((void *)(newData + 1)) + elementSz * colSz * offset, dataIn, elementSz * colSz * lineSz);
 
     // The new data just copied becomes live now
-    ((scopeGraphData_t **)tmp->liveData)[type] = newData;
+    __atomic_store_n(&tmp->liveData[type], newData, __ATOMIC_RELEASE);
+    // Multiple DL readers may publish samples for the same O-RU tap.
+    if (type >= oruDLpreFreq)
+      __atomic_add_fetch(&tmp->liveDataCnt[type], 1, __ATOMIC_RELEASE);
   }
 }
