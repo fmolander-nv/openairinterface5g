@@ -25,7 +25,9 @@ services:
       - ../../../cmake_targets/share:/opt/cuBB/share
     userns_mode: host
     ipc: "shareable"
-    image: ${L1_REGISTRY-nvcr.io/nvidia/aerial/}${L1_IMG:-aerial-cuda-accelerated-ran}:${L1_TAG:-26-2-cubb}
+    # Match run_aerial.sh. An explicitly empty AERIAL_REPO selects a local image.
+    image: ${AERIAL_REPO-${L1_REGISTRY-nvcr.io/nvidia/aerial/}}${AERIAL_IMAGE_NAME:-${L1_IMG:-aerial-cuda-accelerated-ran}}:${AERIAL_VERSION_TAG:-${L1_TAG:-26-2-cubb}}
+    working_dir: /opt/nvidia/cuBB
     environment:
       - cuBB_SDK=/opt/nvidia/cuBB
       - AERIAL_LOG_PATH=/var/log/aerial

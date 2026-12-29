@@ -431,6 +431,14 @@ Set `AERIAL_SDK` to the host directory containing the executable `run_l1.sh`
 (default `~/aerial-cuda-accelerated-ran`). Set `L1_PROFILE` to a matching
 controller profile, or leave it unset to use the script default.
 
+For single-cell ATB deployments, the SDK launcher variables `AERIAL_REPO`,
+`AERIAL_IMAGE_NAME` and `AERIAL_VERSION_TAG` override `L1_REGISTRY`, `L1_IMG`
+and `L1_TAG` respectively. Include the trailing slash in the repository prefix.
+For a locally built SDK image, set `AERIAL_REPO=` and specify the build tag.
+Point `AERIAL_SDK` at the matching built checkout. To keep these settings
+outside the repository, pass `--env-file ~/aerial.env` after `docker compose`
+in the single-cell commands below.
+
 **Single cell** uses host networking, gNB address `192.168.70.129` and CPUs
 13–17. The default profile uses 273 PRBs and aperiodic SRS. To select another
 profile, export `GNB_CONF` with the filename from
