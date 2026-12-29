@@ -1773,6 +1773,11 @@ static nr_mac_config_t get_mac_config(configmodule_interface_t *cfg,
   config.srs.symbols_per_slot = *gpd(SRS_Params, n_srs, MACRLC_SRS_SYMBOLS_PER_SLOT)->iptr;
   config.srs.last_symbol = *gpd(SRS_Params, n_srs, MACRLC_SRS_LAST_SYMBOL)->iptr;
   config.srs.periodicity = *gpd(SRS_Params, n_srs, MACRLC_SRS_PERIODICITY)->iptr;
+  config.srs.padding_grant = *gpd(SRS_Params, n_srs, MACRLC_SRS_PADDING_GRANT)->iptr;
+  if (config.srs.padding_grant && config.do_SRS != PERIODIC_SRS) {
+    LOG_W(GNB_APP, "Ignoring srs.padding_grant for non-periodic SRS on MACRLC %d\n", idx);
+    config.srs.padding_grant = false;
+  }
   // startPosition is INTEGER (0..5), which bounds how far the SRS block can reach down
   AssertFatal(config.srs.symbols_per_slot <= config.srs.last_symbol - 7,
               "SRS last_symbol %d allows at most %d SRS symbols, not %d\n",
