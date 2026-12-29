@@ -64,6 +64,7 @@
 #define MACRLC_UL_MU_MIMO_CORR_THRESHOLD "ul_mu_mimo_corr_threshold"
 #define MACRLC_UL_MU_MIMO_PF_BIAS "ul_mu_mimo_pf_bias"
 #define MACRLC_UL_MU_MIMO_SRS_MAX_AGE "ul_mu_mimo_srs_max_age_ms"
+#define MACRLC_UL_MAX_LAYERS                 "ul_max_layers"
 
 #define HLP_MACRLC_UL_PRBBLACK "SNR threshold to decide whether a PRB will be blacklisted or not"
 #define HLP_MACRLC_DL_BLER_TGT "Target BLER of DL HARQ"
@@ -99,6 +100,7 @@
 #define HLP_MACRLC_UL_MU_MIMO_CORR_THRESHOLD "UL MU-MIMO: maximum SRS channel cross-correlation (0..1) of two UEs to pair them"
 #define HLP_MACRLC_UL_MU_MIMO_PF_BIAS "UL MU-MIMO: factor (>= 1) on the proportional-fair weight of paired UEs"
 #define HLP_MACRLC_UL_MU_MIMO_SRS_MAX_AGE "UL MU-MIMO: maximum age in ms of an SRS channel estimate used for pairing"
+#define HLP_MACRLC_UL_MAX_LAYERS "Limit on PUSCH maxRank and SRS ports per UE, 0 to follow the UE capability"
 
 /*-------------------------------------------------------------------------------------------------------------------------------------------------------*/
 /*                                            MacRLC  configuration parameters                                                                           */
@@ -130,6 +132,7 @@
   {MACRLC_UL_BLER_STEP,                HLP_MACRLC_UL_BLER_STEP,  0, .dblptr=NULL, .defdblval=0.2,             TYPE_DOUBLE,  0}, \
   {MACRLC_UL_MIN_MCS,                  HLP_MACRLC_UL_MIN_MCS,    0, .u8ptr=NULL,  .defintval=0,               TYPE_UINT8,   0}, \
   {MACRLC_UL_MAX_MCS,                  HLP_MACRLC_UL_MAX_MCS,    0, .u8ptr=NULL,  .defintval=28,              TYPE_UINT8,   0}, \
+  {MACRLC_UL_MAX_LAYERS,               HLP_MACRLC_UL_MAX_LAYERS, 0, .iptr=NULL,   .defintval=0,               TYPE_INT,     0}, \
   {MACRLC_DL_HARQ_ROUND_MAX,           HLP_MACRLC_DL_HARQ_MAX,   0, .u8ptr=NULL,  .defintval=4,               TYPE_UINT8,   0}, \
   {MACRLC_UL_HARQ_ROUND_MAX,           HLP_MACRLC_UL_HARQ_MAX,   0, .u8ptr=NULL,  .defintval=4,               TYPE_UINT8,   0}, \
   {MACRLC_MIN_GRANT_PRB,               HLP_MACRLC_MIN_GRANT_PRB, 0, .u16ptr=NULL, .defintval=5,               TYPE_UINT16,  0}, \
@@ -189,6 +192,7 @@
   { .s2a = { config_check_dblrange, {0.001, 3.0} } }, /* UL BLER step size */ \
   { .s2 = { config_check_intrange, {0, 31} } }, /* UL min MCS */ \
   { .s2 = { config_check_intrange, {0, 31} } }, /* UL max MCS */ \
+  { .s2 = { config_check_intrange, {0, 4} } }, /* UL max layers */ \
   { .s2 = { config_check_intrange, {1, 8} } }, /* DL max HARQ rounds */ \
   { .s2 = { config_check_intrange, {1, 8} } }, /* UL max HARQ rounds */ \
   { .s5 = { NULL } }, \

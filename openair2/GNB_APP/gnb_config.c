@@ -1763,6 +1763,7 @@ static nr_mac_config_t get_mac_config(configmodule_interface_t *cfg,
   config.pucch.rssi_threshold = *gpd(macrlc_p, macrlc_np, MACRLC_PUCCH_RSSI_THRESHOLD)->iptr;
   config.pucch.target_snrx10 = *gpd(macrlc_p, macrlc_np, MACRLC_PUCCHTARGETSNRX10)->iptr;
   config.ul_prbblack_SNR_threshold = *gpd(macrlc_p, macrlc_np, MACRLC_UL_PRBBLACK_SNR_THRESHOLD)->iptr;
+  config.ul_max_layers = *gpd(macrlc_p, macrlc_np, MACRLC_UL_MAX_LAYERS)->iptr;
   char srs_prefix[MAX_OPTNAME_SIZE * 2 + 8];
   snprintf(srs_prefix, sizeof(srs_prefix), "%s.[%d].%s", MACRLC_LIST, idx, MACRLC_CONFIG_STRING_SRS_CONFIG);
   GET_PARAMS(SRS_Params, MACRLC_SRSPARAMS_DESC, srs_prefix);

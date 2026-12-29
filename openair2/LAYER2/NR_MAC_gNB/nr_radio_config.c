@@ -896,6 +896,7 @@ static NR_SRS_Resource_t *get_srs_resource(const NR_UE_NR_Capability_t *uecap,
         case 1:
           srs_res->nrofSRS_Ports = NR_SRS_Resource__nrofSRS_Ports_port1;
           break;
+        case 3: // A three-layer cap permits at most two SRS ports (valid counts are 1, 2 and 4).
         case 2:
           srs_res->nrofSRS_Ports = NR_SRS_Resource__nrofSRS_Ports_ports2;
           break;
@@ -1579,7 +1580,10 @@ long ue_supported_ul_layers(const NR_UE_NR_Capability_t *uecap, int ul_id)
 
 static long set_ul_max_layers(const nr_mac_config_t *configuration, const NR_UE_NR_Capability_t *uecap, int ul_id)
 {
-  return min(ue_supported_ul_layers(uecap, ul_id), configuration->pusch_AntennaPorts);
+  long layers = min(ue_supported_ul_layers(uecap, ul_id), configuration->pusch_AntennaPorts);
+  if (configuration->ul_max_layers > 0)
+    layers = min(layers, configuration->ul_max_layers);
+  return layers;
 }
 
 static NR_SetupRelease_PUSCH_Config_t *config_pusch(const nr_mac_config_t *configuration,
